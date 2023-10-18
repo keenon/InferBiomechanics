@@ -1,6 +1,6 @@
 import torch
 from torch.utils.data import DataLoader
-from FasterDataset import AddBiomechanicsDataset, InputDataKeys, OutputDataKeys
+from b3dDataset import AddBiomechanicsDataset, InputDataKeys, OutputDataKeys
 from models.FeedForwardRegressionBaseline import DynamicsPredictor
 from models.TransformerBaseline import TransformerBaseline
 from RegressionLossEvaluator import RegressionLossEvaluator
@@ -12,37 +12,32 @@ import matplotlib.pyplot as plt
 import logging
 import argparse
 
-# The window size is the number of frames we want to have as context for our model to make predictions.
-window_size = 5
-# The number of timesteps to skip between each frame in a given window. Data is currently all sampled at 100 Hz, so
-# this means 0.2 seconds between each frame. This times window_size is the total time span of each window, which is
-# currently 2.0 seconds.
-stride = 20
-# The batch size is the number of windows we want to load at once, for parallel training and inference on a GPU
-batch_size = 1024
-
-device = 'cpu'
-
-# Input dofs to train on
-# input_dofs = ['knee_angle_l', 'knee_angle_r', 'hip_flexion_l', 'hip_flexion_r', 'hip_adduction_l', 'hip_adduction_r']
-input_dofs = ['hip_flexion_r', 'hip_adduction_r', 'hip_rotation_r', 'knee_angle_r', 'ankle_angle_r', 'subtalar_angle_r', 'mtp_angle_r', 'hip_flexion_l', 'hip_adduction_l', 'hip_rotation_l', 'knee_angle_l', 'ankle_angle_l', 'subtalar_angle_l', 'mtp_angle_l']
-
-def get_model():
+def get_model(args):
     # Define the model
     # hidden_size = 2 * ((len(input_dofs) * window_size * 3) + (window_size * 3))
-    hidden_size = 256
-    model = DynamicsPredictor(len(input_dofs), window_size, hidden_size, dropout_prob=0.0, device=device)
+    model = DynamicsPredictor(args)
 
     return model
 
-def get_subject_paths(data_path):
+def get_subject_paths():
     subject_paths = []
-    if os.path.isdir(data_path):
-        for root, dirs, files in os.walk(data_path):
-            for file in files:
-                if file.endswith(".bin"):
-                    subject_paths.append(os.path.join(root, file))
-    return subject_paths
+    datasets = ["Hammer2013", "Tiziana2019", "Wang2023", "Tan2022", "Moore2015", "Falisse2017"]
+
+    for dataset in datasets:
+        data_path = f"/Users/rishi/Library/CloudStorage/GoogleDrive-rishia@stanford.edu/Shared drives/NMBL Shared Data/datasets/{dataset}/b3d"
+        if os.path.isdir(data_path):
+            for root, dirs, files in os.walk(data_path):
+                for file in files:
+                    if file.endswith(".b3d"):
+                        subject_paths.append(os.path.join(root, file))
+    np.random.seed(0)
+    np.random.shuffle(subject_paths)
+    
+    train, dev = .7, .1 # test split is 20%
+    train = int(train * len(subject_paths))
+    dev = int(dev * len(subject_paths))
+
+    return subject_paths[:train], subject_paths[train:train+dev], subject_paths[train+dev:]
 
 class Trainer:
     def __init__(self, args: argparse.Namespace, model: torch.nn.Module):
@@ -56,9 +51,9 @@ class Trainer:
         self.exp_name = args.exp_name
 
         self.model = model
-        self.train_subject_paths = get_subject_paths('./data/train')
-        self.dev_subject_paths = get_subject_paths('./data/dev')
-        
+        self.train_subject_paths, self.dev_subject_paths, self.test_subject_paths = get_subject_paths()
+        logging.info(f"train: {len(self.train_subject_paths)}, dev: {len(self.dev_subject_paths)}, test: {len(self.test_subject_paths)}")
+
         exp_dir = f"outputs/{args.exp_name}"
         self.model_dir_path = f"{exp_dir}/models"
         os.makedirs(self.model_dir_path, exist_ok=True)
@@ -70,6 +65,7 @@ class Trainer:
         os.makedirs(self.pred_dir_path, exist_ok=True)
 
         self.direction = {0: 'x-left', 1: 'y-left', 2: 'z-left', 3: 'x-right', 4: 'y-right', 5: 'z-right'}
+    
     def train(self):
         # The number of epochs is the number of times we want to iterate over the entire dataset during training
         epochs = 40
@@ -93,9 +89,9 @@ class Trainer:
             
             dataset_creation = time.time()
             # Create an instance of the dataset
-            train_dataset = AddBiomechanicsDataset(self.train_subject_paths[subject_index:subject_index+20], window_size, stride, input_dofs=input_dofs, device=torch.device(device))
+            train_dataset = AddBiomechanicsDataset(self.train_subject_paths[subject_index:subject_index+20], self.args.window_size, self.args.stride, input_dofs=self.args.input_dofs, device=torch.device(self.args.device))
             # Create a DataLoader to load the data in batches
-            train_dataloader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+            train_dataloader = DataLoader(train_dataset, batch_size=self.args.batch_size, shuffle=True)
             dataset_creation = time.time() - dataset_creation
             logging.info(f"{dataset_creation=}")
             data_start = time.time()
@@ -160,8 +156,8 @@ class Trainer:
             dev_loss_evaluator = RegressionLossEvaluator(contact_forces_weight=1.0)
 
             for subject_index in range(0, len(self.dev_subject_paths), 20):
-                dev_dataset = AddBiomechanicsDataset(self.dev_subject_paths[subject_index:subject_index+20], window_size, stride, input_dofs=input_dofs, device=torch.device(device))
-                dev_dataloader = DataLoader(dev_dataset, batch_size=batch_size, shuffle=False)
+                dev_dataset = AddBiomechanicsDataset(self.dev_subject_paths[subject_index:subject_index+20], self.args.window_size, self.args.stride, input_dofs=self.args.input_dofs, device=torch.device(self.args.device))
+                dev_dataloader = DataLoader(dev_dataset, batch_size=self.args.batch_size, shuffle=False)
                 
                 with torch.no_grad():
                     for i, batch in enumerate(dev_dataloader):
@@ -206,6 +202,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--exp-name", type=str, default="run1")
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--features", type=str, nargs='+', default=['pos', 'pelvis_pos'])
+    parser.add_argument("--device", type=str, default="cpu")
+    parser.add_argument("--stride", type=int, default=20)
+    parser.add_argument("--window_size", type=int, default=5)
+    parser.add_argument("--hidden_size", type=int, default=256)
+    parser.add_argument("--dropout_prob", type=float, default=0.1)
+    parser.add_argument("--batch_size", type=int, default=1024)
+    parser.add_argument("--input_dofs", type=str, nargs='+', default=['hip_flexion_r', 'hip_adduction_r', 'hip_rotation_r', 'knee_angle_r', 'ankle_angle_r', 'subtalar_angle_r', 'mtp_angle_r', 'hip_flexion_l', 'hip_adduction_l', 'hip_rotation_l', 'knee_angle_l', 'ankle_angle_l', 'subtalar_angle_l', 'mtp_angle_l']) # ['knee_angle_l', 'knee_angle_r', 'hip_flexion_l', 'hip_flexion_r', 'hip_adduction_l', 'hip_adduction_r']
 
     args = parser.parse_args()
 

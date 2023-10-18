@@ -1,5 +1,5 @@
 import torch
-from AddBiomechanicsDataset import OutputDataKeys
+from b3dDataset import OutputDataKeys
 from typing import Dict
 import numpy as np
 import logging
