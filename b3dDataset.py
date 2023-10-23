@@ -4,7 +4,7 @@ from torch.utils.data import Dataset
 from typing import List, Dict, Tuple
 import os
 import numpy as np
-
+import argparse
 
 class InputDataKeys:
     POS = 'pos'
@@ -33,14 +33,15 @@ class AddBiomechanicsDataset(Dataset):
     input_dof_indices: List[int]
     windows: List[Tuple[nimble.biomechanics.SubjectOnDisk, int, int, str]]
 
-    def __init__(self, subject_paths: List[str], window_size: int, stride: int, input_dofs: List[str], device: torch.device = torch.device('cpu')):
+    def __init__(self, subject_paths: List[str], args: argparse.Namespace):
         self.subject_paths = subject_paths
-        self.window_size = window_size
-        self.stride = stride
-        self.input_dofs = input_dofs
-        self.device = device
+        self.window_size = args.window_size
+        self.stride = args.stride
+        self.input_dofs = args.input_dofs
+        self.device = torch.device(args.device)
         self.subjects = []
         self.windows = []
+        self.args = args
             
         for subject_path in subject_paths:
             # Create a subject object for each file. This will load just the header from this file, and keep that around in memory
@@ -57,7 +58,7 @@ class AddBiomechanicsDataset(Dataset):
             dof_name = skel.getDofByIndex(i).getName()
             dof_names.append(dof_name)
 
-        for dof_name in input_dofs:
+        for dof_name in self.input_dofs:
             index = dof_names.index(dof_name)
             if index >= 0:
                 self.input_dof_indices.append(index)
@@ -74,19 +75,20 @@ class AddBiomechanicsDataset(Dataset):
 
                 trial_length = subject.getTrialLength(trial)
                 all_frames: List[nimble.biomechanics.Frame] = subject.readFrames(trial, 0, numFramesToRead=trial_length // self.stride, stride=self.stride, contactThreshold=0.1)
-                all_frames_processing_pass: List[nimble.biomechanics.FrameProcessingPass] = [frame.processingPasses[0] for frame in all_frames]
+                print([len(frame.processingPasses) for frame in all_frames])
+                all_frames_processing_pass: List[nimble.biomechanics.FrameProcessingPass] = [frame.processingPasses[self.args.processing_pass] for frame in all_frames]
 
-                for window_start in range(max(len(all_frames_processing_pass) - (window_size) + 1, 0)):
+                for window_start in range(max(len(all_frames_processing_pass) - (self.window_size) + 1, 0)):
                     # Check if any of the frames in this window are probably missing GRF data
                     # If so, skip this window
                     skip = False
-                    for i in range(window_start, window_start + window_size):
+                    for i in range(window_start, window_start + self.window_size):
                         if probably_missing[i] == nimble.biomechanics.MissingGRFReason.notMissingGRF:
                             skip = True
                             break
                     if not skip:
                         np.random.seed(index)
-                        frames = all_frames_processing_pass[window_start:window_start+window_size]
+                        frames = all_frames_processing_pass[window_start:window_start+self.window_size]
                         
                         numpy_input_dict: Dict[str, np.ndarray] = {}
                         numpy_output_dict: Dict[str, np.ndarray] = {}

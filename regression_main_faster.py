@@ -15,15 +15,14 @@ import argparse
 def get_model(args):
     # Define the model
     # hidden_size = 2 * ((len(input_dofs) * window_size * 3) + (window_size * 3))
-    model = DynamicsPredictor(args)
+    model = DynamicsPredictor(args, len(args.input_dofs))
 
     return model
 
-def get_subject_paths():
+def get_subject_paths(args):
     subject_paths = []
-    datasets = ["Hammer2013", "Tiziana2019", "Wang2023", "Tan2022", "Moore2015", "Falisse2017"]
 
-    for dataset in datasets:
+    for dataset in args.datasets:
         data_path = f"/Users/rishi/Library/CloudStorage/GoogleDrive-rishia@stanford.edu/Shared drives/NMBL Shared Data/datasets/{dataset}/b3d"
         if os.path.isdir(data_path):
             for root, dirs, files in os.walk(data_path):
@@ -51,7 +50,7 @@ class Trainer:
         self.exp_name = args.exp_name
 
         self.model = model
-        self.train_subject_paths, self.dev_subject_paths, self.test_subject_paths = get_subject_paths()
+        self.train_subject_paths, self.dev_subject_paths, self.test_subject_paths = get_subject_paths(args)
         logging.info(f"train: {len(self.train_subject_paths)}, dev: {len(self.dev_subject_paths)}, test: {len(self.test_subject_paths)}")
 
         exp_dir = f"outputs/{args.exp_name}"
@@ -89,7 +88,7 @@ class Trainer:
             
             dataset_creation = time.time()
             # Create an instance of the dataset
-            train_dataset = AddBiomechanicsDataset(self.train_subject_paths[subject_index:subject_index+20], self.args.window_size, self.args.stride, input_dofs=self.args.input_dofs, device=torch.device(self.args.device))
+            train_dataset = AddBiomechanicsDataset(self.train_subject_paths[subject_index:subject_index+20], self.args)
             # Create a DataLoader to load the data in batches
             train_dataloader = DataLoader(train_dataset, batch_size=self.args.batch_size, shuffle=True)
             dataset_creation = time.time() - dataset_creation
@@ -156,7 +155,7 @@ class Trainer:
             dev_loss_evaluator = RegressionLossEvaluator(contact_forces_weight=1.0)
 
             for subject_index in range(0, len(self.dev_subject_paths), 20):
-                dev_dataset = AddBiomechanicsDataset(self.dev_subject_paths[subject_index:subject_index+20], self.args.window_size, self.args.stride, input_dofs=self.args.input_dofs, device=torch.device(self.args.device))
+                dev_dataset = AddBiomechanicsDataset(self.dev_subject_paths[subject_index:subject_index+20], self.args)
                 dev_dataloader = DataLoader(dev_dataset, batch_size=self.args.batch_size, shuffle=False)
                 
                 with torch.no_grad():
@@ -202,6 +201,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--exp-name", type=str, default="run1")
     parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--datasets", type=str, nargs='+', default=["Hammer2013", "Tiziana2019", "Wang2023", "Tan2022", "Moore2015", "Falisse2017"])
     parser.add_argument("--features", type=str, nargs='+', default=['pos', 'pelvis_pos'])
     parser.add_argument("--device", type=str, default="cpu")
     parser.add_argument("--stride", type=int, default=20)
@@ -209,6 +209,7 @@ if __name__ == "__main__":
     parser.add_argument("--hidden_size", type=int, default=256)
     parser.add_argument("--dropout_prob", type=float, default=0.1)
     parser.add_argument("--batch_size", type=int, default=1024)
+    parser.add_argument("--processing_pass", type=int, default=0)
     parser.add_argument("--input_dofs", type=str, nargs='+', default=['hip_flexion_r', 'hip_adduction_r', 'hip_rotation_r', 'knee_angle_r', 'ankle_angle_r', 'subtalar_angle_r', 'mtp_angle_r', 'hip_flexion_l', 'hip_adduction_l', 'hip_rotation_l', 'knee_angle_l', 'ankle_angle_l', 'subtalar_angle_l', 'mtp_angle_l']) # ['knee_angle_l', 'knee_angle_r', 'hip_flexion_l', 'hip_flexion_r', 'hip_adduction_l', 'hip_adduction_r']
 
     args = parser.parse_args()
@@ -227,7 +228,7 @@ if __name__ == "__main__":
     # Setting the threshold of logger to DEBUG
     logger.setLevel(logging.INFO)
 
-    model = get_model()
+    model = get_model(args)
 
     trainer = Trainer(args, model)
     trainer.train()
