@@ -22,21 +22,20 @@ def get_model(args):
 def get_subject_paths(args):
     subject_paths = []
 
-    for dataset in args.datasets:
-        data_path = f"/Users/rishi/Library/CloudStorage/GoogleDrive-rishia@stanford.edu/Shared drives/NMBL Shared Data/datasets/{dataset}/b3d"
-        if os.path.isdir(data_path):
-            for root, dirs, files in os.walk(data_path):
-                for file in files:
-                    if file.endswith(".b3d"):
-                        subject_paths.append(os.path.join(root, file))
+    data_path = f"{args.dataset}/train"
+    if os.path.isdir(data_path):
+        for root, dirs, files in os.walk(data_path):
+            for file in files:
+                if file.endswith(".b3d"):
+                    subject_paths.append(os.path.join(root, file))
     np.random.seed(0)
     np.random.shuffle(subject_paths)
     
-    train, dev = .7, .1 # test split is 20%
+    train, dev = .8, .2 # test split is 20%
     train = int(train * len(subject_paths))
     dev = int(dev * len(subject_paths))
 
-    return subject_paths[:train], subject_paths[train:train+dev], subject_paths[train+dev:]
+    return subject_paths[:train], subject_paths[train:train+dev], []
 
 class Trainer:
     def __init__(self, args: argparse.Namespace, model: torch.nn.Module):
@@ -201,7 +200,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--exp-name", type=str, default="run1")
     parser.add_argument("--lr", type=float, default=1e-3)
-    parser.add_argument("--datasets", type=str, nargs='+', default=["Hammer2013", "Tiziana2019", "Wang2023", "Tan2022", "Moore2015", "Falisse2017"])
+    parser.add_argument("--dataset", type=str, default="data")
     parser.add_argument("--features", type=str, nargs='+', default=['pos', 'pelvis_pos'])
     parser.add_argument("--device", type=str, default="cpu")
     parser.add_argument("--stride", type=int, default=20)
