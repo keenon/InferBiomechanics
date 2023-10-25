@@ -75,7 +75,7 @@ class AddBiomechanicsDataset(Dataset):
 
                 trial_length = subject.getTrialLength(trial)
                 all_frames: List[nimble.biomechanics.Frame] = subject.readFrames(trial, 0, numFramesToRead=trial_length // self.stride, stride=self.stride, contactThreshold=0.1)
-                print([len(frame.processingPasses) for frame in all_frames])
+                # print([len(frame.processingPasses) for frame in all_frames])
                 all_frames_processing_pass: List[nimble.biomechanics.FrameProcessingPass] = [frame.processingPasses[self.args.processing_pass] for frame in all_frames]
 
                 for window_start in range(max(len(all_frames_processing_pass) - (self.window_size) + 1, 0)):

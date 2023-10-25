@@ -177,7 +177,7 @@ class Trainer:
     
     def plot_losses(self):  
         train_losses = np.concatenate(self.train_losses)
-        print(f"{train_losses.shape=}")
+        # print(f"{train_losses.shape=}")
         dev_losses = None if not self.dev_losses else np.concatenate(self.dev_losses)
 
         for i in range(6):
