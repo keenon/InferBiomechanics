@@ -46,7 +46,7 @@ class FeedForwardBaseline(nn.Module):
         self.relu2 = nn.ReLU()
         self.fc3 = nn.Linear(hidden_size, output_size, dtype=torch.float32, device=device)
         
-    def forward(self, input: Dict[str, torch.Tensor], skels_and_contact: List[Tuple[nimble.dynamics.Skeleton, List[nimble.dynamics.BodyNode]]]) -> dict[str, torch.Tensor]:
+    def forward(self, input: Dict[str, torch.Tensor], skels_and_contact: List[Tuple[nimble.dynamics.Skeleton, List[nimble.dynamics.BodyNode]]]) -> Dict[str, torch.Tensor]:
         # Get the position, velocity, and acceleration tensors
 
         # assert(input[InputDataKeys.POS].shape[-1] == self.num_dofs)
