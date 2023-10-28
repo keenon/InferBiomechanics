@@ -129,7 +129,9 @@ class AddBiomechanicsDataset(Dataset):
             subject = nimble.biomechanics.SubjectOnDisk(self.subject_paths[subject_index])
 
             # Pre-load all the frames of this trial
-            subject.loadAllFrames(doNotStandardizeForcePlateData=True)
+            # subject.loadAllFrames(doNotStandardizeForcePlateData=True) # Apparently this is not a valid kwarg
+            subject.loadAllFrames()
+
 
             # Also, count how many random windows we could select from this subject
             for trial in range(subject.getNumTrials()):

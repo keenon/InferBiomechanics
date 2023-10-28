@@ -34,11 +34,10 @@ class FeedForwardBaseline(nn.Module):
         input_size = (num_dofs * 3 + 12 + num_joints * 3 + root_history_len * 6)
         # For output, we have four foot-ground contact classes (foot 1, foot 2, both, neither)
         output_size = 30
-
         self.dropout1 = nn.Dropout(dropout_prob)
         self.fc1 = nn.Linear(input_size, hidden_size, dtype=torch.float32, device=device)
         self.dropout2 = nn.Dropout(dropout_prob)
-        self.sigmoid = nn.Sigmoid()
+        self.tanh = nn.Tanh()
         self.relu = nn.ReLU()
         self.fc2 = nn.Linear(hidden_size, hidden_size, dtype=torch.float32, device=device)
         self.dropout3 = nn.Dropout(dropout_prob)
@@ -71,6 +70,7 @@ class FeedForwardBaseline(nn.Module):
         # Actually run the forward pass
         x = self.dropout1(inputs)
         x = self.fc1(x)
+        x = self.tanh(x)
         x = self.dropout2(x)
         x = self.relu(x)
         x = self.fc2(x)
