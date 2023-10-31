@@ -76,7 +76,7 @@ class AddBiomechanicsDataset(Dataset):
         
         with open("/home/groups/delp/cvpr/checkpoint-analysis/feedforward/train_analysis.csv", mode='r') as infile: #/home/groups/delp/cvpr/checkpoint-analysis/feedforward/train_analysis.csv
             reader = csv.reader(infile)
-            self.csv_loss = {(rows[0], rows[1]): np.array(rows[2:]) for rows in reader}
+            self.csv_loss = {(rows[0], rows[1]): np.array(rows[2:]).astype(np.float32) for rows in reader}
 
         print(f"{self.csv_loss=}")
 
