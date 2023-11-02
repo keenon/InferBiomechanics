@@ -113,7 +113,7 @@ class AddBiomechanicsDataset(Dataset):
         print('Contact bodies: '+str(self.contact_bodies))
 
         if testing_with_short_dataset:
-            self.windows = self.windows[:100]
+            self.windows = self.windows[:50] #TODO: Changed!
 
     def prepare_data_for_subset(self, subset_indices: Optional[List[int]] = None):
         self.windows = []
