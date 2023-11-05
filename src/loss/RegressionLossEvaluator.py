@@ -172,13 +172,15 @@ class RegressionLossEvaluator:
             else:
                  aggregate_tau_error = None
             self.log_to_wandb(args, aggregate_force_loss, aggregate_cop_loss, aggregate_moment_loss, aggregate_wrench_loss, aggregate_loss, aggregate_tau_error, compute_report=compute_report)
-        #print(f'\tForce Avg Err: {self.sum_grf_forces_error / self.num_evaluations} N / kg')
-        #print(f'\tForce Avg Err: {self.sum_grf_forces_percent_error / self.num_evaluations} %')
-        #print(f'\tCoP Avg Err: {self.sum_grf_cop_error / self.num_evaluations} m')
-        #print(f'\tMoment Avg Err: {self.sum_grf_moment_error / self.num_evaluations} Nm / kg')
-        #print(f'\tWrench Force Avg Err: {self.sum_grf_wrench_force_error / self.num_evaluations} N / kg')
-        #print(f'\tWrench Moment Avg Err: {self.sum_grf_wrench_moment_error / self.num_evaluations} Nm / kg')
-        #print(f'\tNon-root Joint Torques (Inverse Dynamics) Avg Err: {self.sum_id_tau_error / self.num_evaluations} Nm')
+        if self.num_evaluations == 0:
+            return
+        print(f'\tForce Avg Err: {self.sum_grf_forces_error / self.num_evaluations} N / kg')
+        print(f'\tForce Avg Err: {self.sum_grf_forces_percent_error / self.num_evaluations} %')
+        print(f'\tCoP Avg Err: {self.sum_grf_cop_error / self.num_evaluations} m')
+        print(f'\tMoment Avg Err: {self.sum_grf_moment_error / self.num_evaluations} Nm / kg')
+        print(f'\tWrench Force Avg Err: {self.sum_grf_wrench_force_error / self.num_evaluations} N / kg')
+        print(f'\tWrench Moment Avg Err: {self.sum_grf_wrench_moment_error / self.num_evaluations} Nm / kg')
+        print(f'\tNon-root Joint Torques (Inverse Dynamics) Avg Err: {self.sum_id_tau_error / self.num_evaluations} Nm')
 
         # Reset
         if reset:

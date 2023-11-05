@@ -60,6 +60,7 @@ class TrainCommand(AbstractCommand):
         subparser.add_argument('--predict-moment-components', type=int, nargs='+', default=[], help='Which moment components to train.')
         subparser.add_argument('--predict-wrench-components', type=int, nargs='+', default=[], help='Which wrench components to train.')
         subparser.add_argument('--trial-filter', type=str, nargs='+', default=[""], help='Whkind of trials to train/test on.')
+        subparser.add_argument('--dropout-prob', type=int, default=10, help='Integer percent of dropout when applicable (ex. 10 -> 0.1)')
 
     def run(self, args: argparse.Namespace):
         if 'command' in args and args.command != 'train':
@@ -74,6 +75,7 @@ class TrainCommand(AbstractCommand):
         batch_size: int = args.batch_size
         device: str = args.device
         short: bool = args.short
+        dropout: float = args.dropout_prob / 100
         dataset_home: str = args.dataset_home
         log_to_wandb: bool = not args.no_wandb
 
@@ -108,6 +110,7 @@ class TrainCommand(AbstractCommand):
                     "uncommitted_changes": has_uncommitted,
                     "checkpoint_dir": checkpoint_dir,
                     "prefetch_chunk_size": args.prefetch_chunk_size,
+                    "dropout_prob": dropout,
                 }
             )
 
@@ -119,7 +122,7 @@ class TrainCommand(AbstractCommand):
         dev_dataset = AddBiomechanicsDataset(args, dev_dataset_path, history_len, device=torch.device(device), geometry_folder=geometry, testing_with_short_dataset=short)
 
         # Create an instance of the model
-        model = self.get_model(train_dataset.num_dofs, train_dataset.num_joints, model_type, history_len, hidden_size, device, checkpoint_dir=checkpoint_dir)
+        model = self.get_model(train_dataset.num_dofs, train_dataset.num_joints, model_type, history_len, hidden_size, device, checkpoint_dir=checkpoint_dir, dropout_prob=dropout)
 
         # Define the optimizer
         if opt_type == 'adagrad':
@@ -137,6 +140,8 @@ class TrainCommand(AbstractCommand):
         else:
             logging.error('Invalid optimizer type: ' + opt_type)
             assert(False)
+
+        print(torch.cuda.get_device_name(0))
 
         for epoch in range(epochs):
             # Iterate over the entire training dataset

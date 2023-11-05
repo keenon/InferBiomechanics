@@ -4,6 +4,7 @@ import torch
 from models.FeedForwardRegressionBaseline import FeedForwardBaseline
 from models.AnalyticalBaseline import AnalyticalBaseline
 from data.AddBiomechanicsDataset import AddBiomechanicsDataset
+from models.LSTM import LSTMBaseline
 from typing import List
 import logging
 
@@ -47,7 +48,8 @@ class AbstractCommand:
                   history_len: int = 5,
                   hidden_size: int = 512,
                   device: str = 'cpu',
-                  checkpoint_dir="../checkpoints"):
+                  checkpoint_dir="../checkpoints",
+                  dropout_prob = 0.1):
         if model_type == 'feedforward':
             # Define the model
             model = FeedForwardBaseline(
@@ -55,7 +57,17 @@ class AbstractCommand:
                 num_joints,
                 history_len,
                 hidden_size,
-                dropout_prob=0.0,
+                dropout_prob,
+                device=device)
+            self.load_latest_checkpoint(model, checkpoint_dir=checkpoint_dir)
+        elif model_type == 'lstm':
+            # Define the model
+            model = LSTMBaseline(
+                num_dofs,
+                num_joints,
+                history_len,
+                hidden_size,
+                dropout_prob,
                 device=device)
             self.load_latest_checkpoint(model, checkpoint_dir=checkpoint_dir)
         else:
