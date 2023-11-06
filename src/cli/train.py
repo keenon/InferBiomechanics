@@ -111,6 +111,7 @@ class TrainCommand(AbstractCommand):
                     "checkpoint_dir": checkpoint_dir,
                     "prefetch_chunk_size": args.prefetch_chunk_size,
                     "dropout_prob": dropout,
+                    "trial_filter":args.trial_filter
                 }
             )
 
